@@ -1,0 +1,1 @@
+CREATE TABLE words (owner TEXT NOT NULL,word TEXT NOT NULL,meaning TEXT NOT NULL,created INTEGER NOT NULL, PRIMARY KEY(owner,word));
