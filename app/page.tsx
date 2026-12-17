@@ -240,8 +240,9 @@ export default function Home() {
       <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><PronunciationButton word={entry.word} onSpeak={pronounce}/></div>
       <WordTypes key={entry.word} word={entry.word}/>
       <WordDefinitions key={entry.word} word={entry.word}/>
+      {Object.hasOwn(examples, entry.word) && <p className="word-arabic-gloss" lang="ar" dir="rtl">{examples[entry.word]}</p>}
       <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
-      <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
+      <label><textarea aria-label="Arabic meaning" dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
       {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
       <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
       {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>Remove</button>}</div>

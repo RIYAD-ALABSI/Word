@@ -16,3 +16,5 @@
 .word-definitions{margin:0 0 12px;padding:14px 12px;background:#f4f8ff;border-radius:12px}.word-definitions h3{font-size:16px;margin:0 0 8px}.word-definitions dl{margin:0}.word-definitions dl div+div{margin-top:10px}.word-definitions dt{font-size:13px;color:#25478a;font-weight:700}.word-definitions dd{margin:2px 0 0;line-height:1.45;overflow-wrap:anywhere}.word-definitions .example-sources{margin-top:5px}
 
 .result-head .pronunciation-button{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border:1px solid #d7e3fa;border-radius:50%;background:#edf4ff;color:#25478a}.result-head .pronunciation-button:hover,.result-head .pronunciation-button:active{background:#dfeaff}.result-head .pronunciation-button:focus-visible{outline:2px solid #25478a;outline-offset:2px}
+
+.word-arabic-gloss{margin:0 0 12px;padding:12px 14px;border-radius:8px;background:#f3f6fb;font-size:21px}
