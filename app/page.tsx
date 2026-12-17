@@ -4,6 +4,8 @@ import {useCallback, useEffect, useState} from 'react'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
+type WordStore = 'checking' | 'account' | 'device'
+const deviceKey = 'mufrada:words:device:v1'
 
 const examples: Record<string, string> = {
   journey: 'رِحلة', curious: 'فُضولي', brave: 'شُجاع', calm: 'هادئ، ساكن',
@@ -13,6 +15,18 @@ const examples: Record<string, string> = {
 }
 
 const valid = /^[a-z][a-z '’-]{0,79}$/
+function isEntry(value: unknown): value is Entry {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Partial<Entry>
+  return typeof entry.word === 'string' && valid.test(entry.word) && typeof entry.meaning === 'string' && entry.meaning.length <= 500
+}
+function readDeviceWords(): Entry[] {
+  const raw = window.localStorage.getItem(deviceKey)
+  if (raw === null) return []
+  const data: unknown = JSON.parse(raw)
+  if (!Array.isArray(data) || !data.every(isEntry)) throw new Error('Invalid local words')
+  return data
+}
 const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
 function dictionary(word: string) {
   const base = word === 'spilt' ? 'spill' : word === 'beating' ? 'beat' : word
@@ -26,6 +40,7 @@ export default function Home() {
   const [view, setView] = useState<View>('search')
   const [status, setStatus] = useState('')
   const [loadFailed, setLoadFailed] = useState(false)
+  const [store, setStore] = useState<WordStore>('checking')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [reviewIndex, setReviewIndex] = useState(0)
@@ -35,10 +50,17 @@ export default function Home() {
     setLoading(true)
     try {
       const response = await fetch('/api/words', {cache: 'no-store'})
-      if (!response.ok) throw new Error()
-      const data = await response.json()
-      if (!Array.isArray(data)) throw new Error()
-      setWords(data)
+      if (response.status === 401) {
+        const local = readDeviceWords()
+        setWords(local)
+        setStore('device')
+      } else {
+        if (!response.ok) throw new Error()
+        const data: unknown = await response.json()
+        if (!Array.isArray(data) || !data.every(isEntry)) throw new Error()
+        setWords(data)
+        setStore('account')
+      }
       setLoadFailed(false)
     } catch {
       setLoadFailed(true)
@@ -56,19 +78,26 @@ export default function Home() {
   }
 
   async function save(remove = false) {
-    if (!entry || busy || (remove && !window.confirm('تحذف هالكلمة من كلماتي؟'))) return
+    if (!entry || busy || store === 'checking' || (remove && !window.confirm('تحذف هالكلمة من كلماتي؟'))) return
     const next = {...entry, meaning: entry.meaning.trim()}
     setBusy(true)
     try {
-      const response = await fetch('/api/words', {
-        method: remove ? 'DELETE' : 'POST',
-        headers: {'content-type': 'application/json', 'x-words': '1'},
-        body: JSON.stringify(next),
-      })
-      if (!response.ok) throw new Error()
-      setWords(previous => [ ...(remove ? [] : [next]), ...previous.filter(item => item.word !== next.word) ])
+      const apply = (previous: Entry[]) => [ ...(remove ? [] : [next]), ...previous.filter(item => item.word !== next.word) ]
+      if (store === 'device') {
+        const updated = apply(readDeviceWords())
+        window.localStorage.setItem(deviceKey, JSON.stringify(updated))
+        setWords(updated)
+      } else {
+        const response = await fetch('/api/words', {
+          method: remove ? 'DELETE' : 'POST',
+          headers: {'content-type': 'application/json', 'x-words': '1'},
+          body: JSON.stringify(next),
+        })
+        if (!response.ok) throw new Error()
+        setWords(apply)
+      }
       if (remove) setEntry({...next, meaning: examples[next.word] ?? ''})
-      setStatus(remove ? 'انحذفت الكلمة.' : 'انحفظت في كلماتي.')
+      setStatus(remove ? 'انحذفت الكلمة.' : store === 'device' ? 'انحفظت على هالمتصفح.' : 'انحفظت في كلماتي.')
     } catch {
       setStatus('ما تم الحفظ. جرّب مرة ثانية.')
     } finally {
@@ -107,12 +136,14 @@ export default function Home() {
       <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>النطق</button></div>
       <a href={dictionary(entry.word)} target="_blank" rel="noreferrer">شوف المعنى في Cambridge Dictionary</a>
       <label>المعنى بالعربي<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="اكتب المعنى اللي تبي تحفظه" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
-      <div className="word-actions"><button className="word-primary" type="button" disabled={busy} onClick={() => void save()}>{saved ? 'حفظ التعديل' : 'حفظ في كلماتي'}</button>
+      {loadFailed && <button type="button" onClick={() => void load()}>تعذّر تحميل الكلمات، جرّب مرة ثانية</button>}
+      <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'حفظ التعديل' : 'حفظ في كلماتي'}</button>
       {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>حذف</button>}</div>
     </section>}
 
     {view === 'saved' && <section className="word-card" aria-label="كلماتي">
       <div className="result-head"><h2>كلماتي</h2>{words.length > 0 && <button type="button" onClick={() => {setReviewIndex(0); setRevealed(false); setView('review')}}>مراجعة</button>}</div>
+      {store === 'device' && <p>كلماتك تنحفظ على هالمتصفح فقط.</p>}
       {loading ? <p>جاري التحميل…</p> : loadFailed ? <button type="button" onClick={() => void load()}>تعذّر التحميل، حاول مرة ثانية</button> : !words.length ? <p>ما حفظت كلمات للحين.</p> : <ul className="word-list">{words.map(item => <li key={item.word}><button type="button" onClick={() => open(item.word)}><b dir="ltr" lang="en">{item.word}</b><span>{item.meaning || 'إضافة معنى'}</span></button></li>)}</ul>}
     </section>}
 
