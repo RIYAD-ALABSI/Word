@@ -39,6 +39,14 @@ function dictionary(word: string) {
   return 'https://dictionary.cambridge.org/dictionary/english-arabic/' + encodeURIComponent(base.replaceAll(' ', '-'))
 }
 
+function PronunciationButton({word, onSpeak}: {word:string; onSpeak:(word:string)=>void}) {
+  return <button className="pronunciation-button" type="button" aria-label={'Listen to ' + word} title="Listen" onClick={() => onSpeak(word)}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+    </svg>
+  </button>
+}
+
 function WordTypes({word}: {word:string}) {
   const [types, setTypes] = useState<string[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -229,7 +237,7 @@ export default function Home() {
     </section>}
 
     {view === 'search' && entry && <section className="word-card" aria-label="Search result">
-      <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>Listen</button></div>
+      <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><PronunciationButton word={entry.word} onSpeak={pronounce}/></div>
       <WordTypes key={entry.word} word={entry.word}/>
       {Object.hasOwn(examples, entry.word) && <div className="word-translation"><span>Arabic meaning · built-in</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>}
       <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
@@ -264,7 +272,7 @@ export default function Home() {
     </section>}
 
     {view === 'review' && <section className="word-card" aria-label="Review words">
-      {review ? <><div className="result-head"><h2 dir="ltr" lang="en">{review.word}</h2><button type="button" onClick={() => pronounce(review.word)}>Listen</button></div>
+      {review ? <><div className="result-head"><h2 dir="ltr" lang="en">{review.word}</h2><PronunciationButton word={review.word} onSpeak={pronounce}/></div>
       {revealed && <p dir="auto" lang={review.meaning ? 'ar' : 'en'}>{review.meaning || 'No meaning saved for this word.'}</p>}
       <button className="word-primary" type="button" onClick={() => {if (!revealed) setRevealed(true); else {setReviewIndex(reviewIndex + 1); setRevealed(false)}}}>{revealed ? 'Next word' : 'Show meaning'}</button></> : <p>Review complete.</p>}
     </section>}
