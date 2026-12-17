@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useState} from 'react'
 import {lookupExamples} from '../lib/tatoeba'
+import {spellingSuggestions} from '../lib/spelling'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
@@ -13,7 +14,7 @@ const deviceKey = 'mufrada:words:device:v1'
 const examples: Record<string, string> = {
   journey: 'رِحلة', curious: 'فُضولي', brave: 'شُجاع', calm: 'هادئ، ساكن',
   dream: 'حُلم', hope: 'أمل، يأمل', wonder: 'يتعجّب، يتساءل', learn: 'يتعلّم، يحفظ',
-  beat: 'يهزم، ينبض، يضرب', spill: 'يُريق، يَدلق',
+  furniture: 'أثاث', beat: 'يهزم، ينبض، يضرب', spill: 'يُريق، يَدلق',
   beating: 'يَنبض أو يَضرب، بحسب السياق', spilt: 'أراقَ، دَلَقَ',
 }
 
@@ -52,6 +53,7 @@ function looksLikeSentence(text: string) {
 
 export default function Home() {
   const [query, setQuery] = useState('')
+  const [correction, setCorrection] = useState<{query:string; options:string[]}>({query:'',options:[]})
   const [sentence, setSentence] = useState('')
   const [usage, setUsage] = useState<Usage[]>([])
   const [usageState, setUsageState] = useState<'idle'|'loading'|'ready'|'error'>('idle')
@@ -89,6 +91,19 @@ export default function Home() {
     }
   }, [])
   useEffect(() => {void load()}, [load])
+  const spellingQuery = normalize(query)
+  const knownWord = Object.hasOwn(examples,spellingQuery) || words.some(item=>item.word===spellingQuery)
+  useEffect(() => {
+    if (view!=='search' || knownWord || !/^[a-z]{3,27}$/.test(spellingQuery)) return
+    let active=true
+    const timer = window.setTimeout(() => {
+      spellingSuggestions(spellingQuery).then(options => {
+        if (active) setCorrection({query:spellingQuery,options})
+      }).catch(()=>{if(active)setCorrection({query:spellingQuery,options:[]})})
+    },180)
+    return () => {active=false; window.clearTimeout(timer)}
+  },[spellingQuery,knownWord,view])
+  const corrections = view==='search' && !knownWord && correction.query===spellingQuery ? correction.options : []
   const selectedWord = view === 'search' ? entry?.word : undefined
   useEffect(() => {
     setUsage([])
@@ -168,6 +183,10 @@ export default function Home() {
       <input type="search" name="lookup" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Search" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
       <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
+    {corrections.length > 0 && <section className="spelling-hints" aria-label="Spelling suggestions" aria-live="polite">
+      <p>Did you mean?</p>
+      <div>{corrections.map(word=><button key={word} type="button" onClick={()=>open(word)}>{word}</button>)}</div>
+    </section>}
     {view === 'search' && sentence && <section className="word-card" aria-label="Sentence lookup">
       <h2>Sentence</h2><p dir="auto">{sentence}</p>
       <p>Full-sentence translation is not available here yet.</p>
