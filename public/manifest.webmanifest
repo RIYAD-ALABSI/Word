@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Word | Personal Vocabulary",
+  "short_name": "Word",
+  "description": "English vocabulary with Arabic meanings and examples.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#182238",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/word-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/word-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,7 +1,14 @@
 import './globals.css'
 
-export const metadata = {
+import type { Metadata, Viewport } from 'next'
+
+export const viewport: Viewport = {themeColor: '#182238'}
+
+export const metadata: Metadata = {
   title: 'Word | Personal Vocabulary',
+  manifest: '/manifest.webmanifest',
+  icons: {icon: '/word-192.png', apple: '/apple-touch-icon.png'},
+  appleWebApp: {capable: true, title: 'Word', statusBarStyle: 'default'},
   description: 'Look up English words, save Arabic meanings, and review your vocabulary.',
 }
 

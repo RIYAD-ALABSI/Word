@@ -4,6 +4,9 @@ import {useCallback, useEffect, useState} from 'react'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
+type Credit = {id:number; text:string; owner:string|null; license:'CC BY 2.0 FR'|'CC0'}
+type Usage = Credit & {translation:Credit|null}
+const translator = 'https://dictionary.cambridge.org/translate/english-arabic/'
 type WordStore = 'checking' | 'account' | 'device'
 const deviceKey = 'mufrada:words:device:v1'
 
@@ -33,8 +36,18 @@ function dictionary(word: string) {
   return 'https://dictionary.cambridge.org/dictionary/english-arabic/' + encodeURIComponent(base.replaceAll(' ', '-'))
 }
 
+function Attribution({line}: {line:Credit}) {
+  const source = 'https://tatoeba.org/en/sentences/show/'+line.id
+  const license = line.license==='CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/2.0/fr/'
+  return <small className="example-credit"><a href={source} target="_blank" rel="noreferrer">Tatoeba{line.owner ? ' · '+line.owner : ''}</a> · <a href={license} target="_blank" rel="noreferrer">{line.license}</a></small>
+}
+
 export default function Home() {
   const [query, setQuery] = useState('')
+  const [inputMode, setInputMode] = useState<'word'|'sentence'>('word')
+  const [sentence, setSentence] = useState('')
+  const [usage, setUsage] = useState<Usage[]>([])
+  const [usageState, setUsageState] = useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [entry, setEntry] = useState<Entry | null>(null)
   const [words, setWords] = useState<Entry[]>([])
   const [view, setView] = useState<View>('search')
@@ -69,9 +82,25 @@ export default function Home() {
     }
   }, [])
   useEffect(() => {void load()}, [load])
+  const selectedWord = view === 'search' ? entry?.word : undefined
+  useEffect(() => {
+    setUsage([])
+    if (!selectedWord) {setUsageState('idle'); return}
+    const controller = new AbortController()
+    setUsageState('loading')
+    fetch('/api/examples?word='+encodeURIComponent(selectedWord), {signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw new Error()
+        const result = await response.json() as {examples:Usage[]}
+        if (!controller.signal.aborted) {setUsage(result.examples); setUsageState('ready')}
+      }).catch(() => {if (!controller.signal.aborted) setUsageState('error')})
+    return () => controller.abort()
+  },[selectedWord])
 
   function open(word: string) {
     setQuery(word)
+    setSentence('')
+    setInputMode('word')
     setEntry({word, meaning: words.find(item => item.word === word)?.meaning ?? examples[word] ?? ''})
     setStatus('')
     setView('search')
@@ -121,16 +150,33 @@ export default function Home() {
   const review = words[reviewIndex]
 
   return <main className="word-app">
-    <h1 lang="en" dir="ltr"><button type="button" className="word-title" onClick={() => {setView('search'); setEntry(null); setQuery(''); setStatus('')}}>Word</button></h1>
+    <h1 lang="en" dir="ltr"><button type="button" className="word-title" onClick={() => {setView('search'); setEntry(null); setSentence(''); setInputMode('word'); setQuery(''); setStatus('')}}>Word</button></h1>
     <form className="word-search" role="search" onSubmit={event => {
       event.preventDefault()
-      const word = normalize(query)
+      const entered = query.trim().replace(/\s+/g, ' ')
+      const word = normalize(entered)
+      if (inputMode === 'sentence' || /[.!?,:;“”]/.test(entered) || entered.split(' ').length >= 5) {
+        if (!/[a-z]/i.test(entered)) {setStatus('Enter a sentence in English.'); return}
+        setEntry(null); setSentence(entered); setView('search'); setInputMode('sentence'); setStatus(''); return
+      }
       if (!valid.test(word)) {setEntry(null); setStatus('Enter a word or phrase in English.'); return}
       open(word)
     }}>
-      <input type="search" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} aria-label="Search for an English word" placeholder="Search a word" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
+      <input type="search" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Enter an English word or sentence" placeholder="Search a word or sentence" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
       <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
+    <div className="lookup-modes" aria-label="Lookup mode">
+      <button type="button" aria-pressed={inputMode==='word'} onClick={()=>{setInputMode('word');setSentence('');setStatus('')}}>Word</button>
+      <button type="button" aria-pressed={inputMode==='sentence'} onClick={()=>{setInputMode('sentence');setEntry(null);setStatus('')}}>Sentence</button>
+    </div>
+    {view === 'search' && sentence && <section className="word-card" aria-label="Sentence lookup">
+      <h2>Sentence</h2><p dir="auto">{sentence}</p>
+      <p>Cambridge sentence translation is not available inside Word. Copy your sentence and paste it into Cambridge Translator.</p>
+      <div className="word-actions">
+        <button type="button" onClick={async ()=>{try {await navigator.clipboard.writeText(sentence); setStatus('Sentence copied.')} catch {setStatus('Select the sentence and copy it manually.')}}}>Copy sentence</button>
+        <a href={translator} target="_blank" rel="noreferrer">Open Cambridge Translator</a>
+      </div>
+    </section>}
 
     {view === 'search' && entry && <section className="word-card" aria-label="Search result">
       <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>Listen</button></div>
@@ -138,6 +184,16 @@ export default function Home() {
         ? <div className="word-translation"><span>Example translation</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>
         : <p className="word-status">No built-in translation for this word yet. You can add your own Arabic meaning below.</p>}
       <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
+      <section className="usage-examples" aria-label="Usage examples" aria-busy={usageState==='loading'}>
+        <h3>Usage examples</h3>
+        {usageState==='loading' && <p>Looking up examples…</p>}
+        {usageState==='error' && <p>Examples are temporarily unavailable.</p>}
+        {usageState==='ready' && !usage.length && <p>No matching examples found.</p>}
+        {usage.map(line=><div className="usage-example" key={line.id}>
+          <p lang="en">{line.text}</p><Attribution line={line}/>
+          {line.translation && <><p lang="ar" dir="rtl">{line.translation.text}</p><Attribution line={line.translation}/></>}
+        </div>)}
+      </section>
       <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
       {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
       <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
