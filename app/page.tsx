@@ -7,7 +7,6 @@ type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
 type Credit = {id:number; text:string; owner:string|null; license:'CC BY 2.0 FR'|'CC0'}
 type Usage = Credit & {translation:Credit|null}
-const translator = 'https://dictionary.cambridge.org/translate/english-arabic/'
 type WordStore = 'checking' | 'account' | 'device'
 const deviceKey = 'mufrada:words:device:v1'
 
@@ -43,9 +42,16 @@ function Attribution({line}: {line:Credit}) {
   return <small className="example-credit"><a href={source} target="_blank" rel="noreferrer">Tatoeba{line.owner ? ' · '+line.owner : ''}</a> · <a href={license} target="_blank" rel="noreferrer">{line.license}</a></small>
 }
 
+function looksLikeSentence(text: string) {
+  const words = text.trim().split(/\s+/)
+  if (words.length < 2) return false
+  return words.length >= 5 || /[.!?,:;“”]/.test(text)
+    || /^(?:i(?:[’'](?:m|ve|d|ll))?|you(?:[’'](?:re|ve|d|ll))?|he(?:[’']s)?|she(?:[’']s)?|it(?:[’']s)?|we(?:[’'](?:re|ve|ll))?|they(?:[’'](?:re|ve|ll))?|please|don[’']t)\s/i.test(text)
+    || /^(?:how|what|where|when|why|who|can|could|would|should|do|does|did|will|is|are|have|has)\s+(?:i|you|he|she|it|we|they|this|that|there|my|your|the)\b/i.test(text)
+}
+
 export default function Home() {
   const [query, setQuery] = useState('')
-  const [inputMode, setInputMode] = useState<'word'|'sentence'>('word')
   const [sentence, setSentence] = useState('')
   const [usage, setUsage] = useState<Usage[]>([])
   const [usageState, setUsageState] = useState<'idle'|'loading'|'ready'|'error'>('idle')
@@ -98,7 +104,6 @@ export default function Home() {
   function open(word: string) {
     setQuery(word)
     setSentence('')
-    setInputMode('word')
     setEntry({word, meaning: words.find(item => item.word === word)?.meaning ?? examples[word] ?? ''})
     setStatus('')
     setView('search')
@@ -148,15 +153,14 @@ export default function Home() {
   const review = words[reviewIndex]
 
   return <main className="word-app">
-    <h1 lang="en" dir="ltr"><button type="button" className="word-title" onClick={() => {setView('search'); setEntry(null); setSentence(''); setInputMode('word'); setQuery(''); setStatus('')}}>Word</button></h1>
+    <h1 lang="en" dir="ltr"><button type="button" className="word-title" onClick={() => {setView('search'); setEntry(null); setSentence(''); setQuery(''); setStatus('')}}>Word</button></h1>
     <form className="word-search" role="search" onSubmit={event => {
       event.preventDefault()
       const entered = String(new FormData(event.currentTarget).get('lookup') ?? query).trim().replace(/\s+/g, ' ')
       const word = normalize(entered.replace(/[.!?,:;]+$/, ''))
-      const multiple = entered.includes(' ')
-      if (multiple && (inputMode === 'sentence' || /[.!?,:;“”]/.test(entered) || entered.split(' ').length >= 5)) {
+      if (looksLikeSentence(entered)) {
         if (!/[a-z]/i.test(entered)) {setStatus('Enter a sentence in English.'); return}
-        setEntry(null); setSentence(entered); setView('search'); setInputMode('sentence'); setStatus(''); return
+        setEntry(null); setSentence(entered); setView('search'); setStatus(''); return
       }
       if (!valid.test(word)) {setEntry(null); setSentence(''); setStatus('Enter a word or phrase in English.'); return}
       open(word)
@@ -164,16 +168,12 @@ export default function Home() {
       <input type="search" name="lookup" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Enter an English word or sentence" placeholder="Search a word or sentence" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
       <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
-    <div className="lookup-modes" aria-label="Lookup mode">
-      <button type="button" aria-pressed={inputMode==='word'} onClick={()=>{setInputMode('word');setSentence('');setStatus('')}}>Word</button>
-      <button type="button" aria-pressed={inputMode==='sentence'} onClick={()=>{setInputMode('sentence');setEntry(null);setStatus('')}}>Sentence</button>
-    </div>
     {view === 'search' && sentence && <section className="word-card" aria-label="Sentence lookup">
       <h2>Sentence</h2><p dir="auto">{sentence}</p>
-      <p>Cambridge sentence translation is not available inside Word. Copy your sentence and paste it into Cambridge Translator.</p>
+      <p>Full-sentence translation is not available here yet.</p>
       <div className="word-actions">
         <button type="button" onClick={async ()=>{try {await navigator.clipboard.writeText(sentence); setStatus('Sentence copied.')} catch {setStatus('Select the sentence and copy it manually.')}}}>Copy sentence</button>
-        <a href={translator} target="_blank" rel="noreferrer">Open Cambridge Translator</a>
+
       </div>
     </section>}
 
