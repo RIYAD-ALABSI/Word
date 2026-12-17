@@ -212,9 +212,16 @@ export default function Home() {
         {usageState==='error' && <p>Examples are temporarily unavailable.</p>}
         {usageState==='ready' && !usage.length && <p>No matching examples found.</p>}
         {usage.map(line=><div className="usage-example" key={line.id}>
-          <p lang="en">{line.text}</p><Attribution line={line}/>
-          {line.translation && <><p lang="ar" dir="rtl">{line.translation.text}</p><Attribution line={line.translation}/></>}
+          <p lang="en">{line.text}</p>
+          {line.translation && <p lang="ar" dir="rtl">{line.translation.text}</p>}
         </div>)}
+        {usage.length > 0 && <details key={entry.word} className="example-sources">
+          <summary>Example sources</summary>
+          <ol>{usage.map(line => <li key={line.id}>
+            <Attribution line={line}/>
+            {line.translation && <div>Arabic translation: <Attribution line={line.translation}/></div>}
+          </li>)}</ol>
+        </details>}
       </section>
     </section>}
 
