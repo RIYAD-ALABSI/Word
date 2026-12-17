@@ -151,16 +151,17 @@ export default function Home() {
     <h1 lang="en" dir="ltr"><button type="button" className="word-title" onClick={() => {setView('search'); setEntry(null); setSentence(''); setInputMode('word'); setQuery(''); setStatus('')}}>Word</button></h1>
     <form className="word-search" role="search" onSubmit={event => {
       event.preventDefault()
-      const entered = query.trim().replace(/\s+/g, ' ')
-      const word = normalize(entered)
-      if (inputMode === 'sentence' || /[.!?,:;“”]/.test(entered) || entered.split(' ').length >= 5) {
+      const entered = String(new FormData(event.currentTarget).get('lookup') ?? query).trim().replace(/\s+/g, ' ')
+      const word = normalize(entered.replace(/[.!?,:;]+$/, ''))
+      const multiple = entered.includes(' ')
+      if (multiple && (inputMode === 'sentence' || /[.!?,:;“”]/.test(entered) || entered.split(' ').length >= 5)) {
         if (!/[a-z]/i.test(entered)) {setStatus('Enter a sentence in English.'); return}
         setEntry(null); setSentence(entered); setView('search'); setInputMode('sentence'); setStatus(''); return
       }
-      if (!valid.test(word)) {setEntry(null); setStatus('Enter a word or phrase in English.'); return}
+      if (!valid.test(word)) {setEntry(null); setSentence(''); setStatus('Enter a word or phrase in English.'); return}
       open(word)
     }}>
-      <input type="search" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Enter an English word or sentence" placeholder="Search a word or sentence" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
+      <input type="search" name="lookup" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Enter an English word or sentence" placeholder="Search a word or sentence" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
       <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
     <div className="lookup-modes" aria-label="Lookup mode">
@@ -179,9 +180,13 @@ export default function Home() {
     {view === 'search' && entry && <section className="word-card" aria-label="Search result">
       <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>Listen</button></div>
       {Object.hasOwn(examples, entry.word)
-        ? <div className="word-translation"><span>Example translation</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>
+        ? <div className="word-translation"><span>Arabic meaning · built-in</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>
         : <p className="word-status">No built-in translation for this word yet. You can add your own Arabic meaning below.</p>}
       <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
+      <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
+      {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
+      <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
+      {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>Remove</button>}</div>
       <section className="usage-examples" aria-label="Usage examples" aria-busy={usageState==='loading'}>
         <h3>Usage examples</h3>
         {usageState==='loading' && <p>Looking up examples…</p>}
@@ -192,10 +197,6 @@ export default function Home() {
           {line.translation && <><p lang="ar" dir="rtl">{line.translation.text}</p><Attribution line={line.translation}/></>}
         </div>)}
       </section>
-      <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
-      {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
-      <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
-      {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>Remove</button>}</div>
     </section>}
 
     {view === 'saved' && <section className="word-card" aria-label="My Words">
