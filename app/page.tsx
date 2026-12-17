@@ -3,6 +3,8 @@
 import {useCallback, useEffect, useState} from 'react'
 import {lookupExamples} from '../lib/tatoeba'
 import {spellingSuggestions} from '../lib/spelling'
+import {wordTypes} from '../lib/word-types'
+import {wordDefinitions} from '../lib/word-definitions'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
@@ -35,6 +37,36 @@ const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' 
 function dictionary(word: string) {
   const base = word === 'spilt' ? 'spill' : word === 'beating' ? 'beat' : word
   return 'https://dictionary.cambridge.org/dictionary/english-arabic/' + encodeURIComponent(base.replaceAll(' ', '-'))
+}
+
+function WordTypes({word}: {word:string}) {
+  const [types, setTypes] = useState<string[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let canceled = false
+    void wordTypes(word).then(labels => {if (!canceled) setTypes(labels)})
+      .catch(() => {if (!canceled) setFailed(true)})
+    return () => {canceled = true}
+  }, [word])
+  return <div className="word-types" aria-live="polite" aria-label="Part of speech">
+    {failed ? 'Word type unavailable' : types === null ? 'Checking word type…' : !types.length ? 'Word type not found' :
+      types.map(type => <span key={type}>{type}</span>)}
+  </div>
+}
+
+function WordDefinitions({word}: {word:string}) {
+  const [definitions, setDefinitions] = useState<Awaited<ReturnType<typeof wordDefinitions>>>([])
+  useEffect(() => {
+    let canceled = false
+    void wordDefinitions(word).then(items => {if (!canceled) setDefinitions(items)}).catch(() => {})
+    return () => {canceled = true}
+  }, [word])
+  if (!definitions.length) return null
+  return <section className="word-definitions" aria-label="English definitions">
+    <h3>English definition{definitions.length > 1 ? 's' : ''}</h3>
+    <dl>{definitions.map(({type, text}) => <div key={type}><dt>{type}</dt><dd>{text}</dd></div>)}</dl>
+    <details className="example-sources"><summary>Dictionary source</summary><small>Princeton WordNet 3.0 · <a href="/wordnet-pos/LICENSE.txt" target="_blank" rel="noreferrer">License</a></small></details>
+  </section>
 }
 
 function Attribution({line}: {line:Credit}) {
@@ -198,14 +230,14 @@ export default function Home() {
 
     {view === 'search' && entry && <section className="word-card" aria-label="Search result">
       <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>Listen</button></div>
-      {Object.hasOwn(examples, entry.word)
-        ? <div className="word-translation"><span>Arabic meaning · built-in</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>
-        : <p className="word-status">No built-in translation for this word yet. You can add your own Arabic meaning below.</p>}
+      <WordTypes key={entry.word} word={entry.word}/>
+      {Object.hasOwn(examples, entry.word) && <div className="word-translation"><span>Arabic meaning · built-in</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>}
       <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
       <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
       {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
       <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
       {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>Remove</button>}</div>
+      <WordDefinitions key={entry.word} word={entry.word}/>
       <section className="usage-examples" aria-label="Usage examples" aria-busy={usageState==='loading'}>
         <h3>Usage examples</h3>
         {usageState==='loading' && <p>Looking up examples…</p>}
