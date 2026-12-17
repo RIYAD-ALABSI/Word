@@ -1,6 +1,7 @@
 'use client'
 
 import {useCallback, useEffect, useState} from 'react'
+import {lookupExamples} from '../lib/tatoeba'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
@@ -88,12 +89,9 @@ export default function Home() {
     if (!selectedWord) {setUsageState('idle'); return}
     const controller = new AbortController()
     setUsageState('loading')
-    fetch('/api/examples?word='+encodeURIComponent(selectedWord), {signal:controller.signal})
-      .then(async response => {
-        if (!response.ok) throw new Error()
-        const result = await response.json() as {examples:Usage[]}
-        if (!controller.signal.aborted) {setUsage(result.examples); setUsageState('ready')}
-      }).catch(() => {if (!controller.signal.aborted) setUsageState('error')})
+    lookupExamples(selectedWord).then(result => {
+      if (!controller.signal.aborted) {setUsage(result); setUsageState('ready')}
+    }).catch(() => {if (!controller.signal.aborted) setUsageState('error')})
     return () => controller.abort()
   },[selectedWord])
 
