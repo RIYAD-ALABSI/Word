@@ -2,7 +2,7 @@ import './globals.css'
 
 import type { Metadata, Viewport } from 'next'
 
-export const viewport: Viewport = {themeColor: '#182238'}
+export const viewport: Viewport = {themeColor: '#d7efff'}
 
 export const metadata: Metadata = {
   title: 'Word | Personal Vocabulary',

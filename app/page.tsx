@@ -165,7 +165,7 @@ export default function Home() {
       if (!valid.test(word)) {setEntry(null); setSentence(''); setStatus('Enter a word or phrase in English.'); return}
       open(word)
     }}>
-      <input type="search" name="lookup" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Enter an English word or sentence" placeholder="Search a word or sentence" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
+      <input type="search" name="lookup" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} aria-label="Search" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
       <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
     {view === 'search' && sentence && <section className="word-card" aria-label="Sentence lookup">
