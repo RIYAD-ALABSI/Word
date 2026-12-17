@@ -78,7 +78,7 @@ export default function Home() {
   }
 
   async function save(remove = false) {
-    if (!entry || busy || store === 'checking' || (remove && !window.confirm('تحذف هالكلمة من كلماتي؟'))) return
+    if (!entry || busy || store === 'checking' || (remove && !window.confirm('Remove this word from My Words?'))) return
     const next = {...entry, meaning: entry.meaning.trim()}
     setBusy(true)
     try {
@@ -97,9 +97,9 @@ export default function Home() {
         setWords(apply)
       }
       if (remove) setEntry({...next, meaning: examples[next.word] ?? ''})
-      setStatus(remove ? 'انحذفت الكلمة.' : store === 'device' ? 'انحفظت على هالمتصفح.' : 'انحفظت في كلماتي.')
+      setStatus(remove ? 'Word removed.' : store === 'device' ? 'Saved in this browser.' : 'Saved to My Words.')
     } catch {
-      setStatus('ما تم الحفظ. جرّب مرة ثانية.')
+      setStatus('Could not save your change. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -107,7 +107,7 @@ export default function Home() {
 
   function pronounce(word: string) {
     if (!('speechSynthesis' in window)) {
-      setStatus('النطق غير متاح في هالمتصفح.')
+      setStatus('Pronunciation is not available in this browser.')
       return
     }
     const speech = new SpeechSynthesisUtterance(word)
@@ -125,35 +125,38 @@ export default function Home() {
     <form className="word-search" role="search" onSubmit={event => {
       event.preventDefault()
       const word = normalize(query)
-      if (!valid.test(word)) {setEntry(null); setStatus('اكتب كلمة أو عبارة بالإنجليزي.'); return}
+      if (!valid.test(word)) {setEntry(null); setStatus('Enter a word or phrase in English.'); return}
       open(word)
     }}>
-      <input type="search" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} aria-label="ابحث عن كلمة بالإنجليزي" placeholder="Search a word" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
-      <button type="submit" aria-label="بحث" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
+      <input type="search" dir="ltr" lang="en" enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={80} aria-label="Search for an English word" placeholder="Search a word" value={query} onChange={event => {setQuery(event.target.value); setStatus('')}} />
+      <button type="submit" aria-label="Search" className="search-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.7 4.7"/></svg></button>
     </form>
 
-    {view === 'search' && entry && <section className="word-card" aria-label="نتيجة البحث">
-      <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>النطق</button></div>
-      <a href={dictionary(entry.word)} target="_blank" rel="noreferrer">شوف المعنى في Cambridge Dictionary</a>
-      <label>المعنى بالعربي<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="اكتب المعنى اللي تبي تحفظه" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
-      {loadFailed && <button type="button" onClick={() => void load()}>تعذّر تحميل الكلمات، جرّب مرة ثانية</button>}
-      <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'حفظ التعديل' : 'حفظ في كلماتي'}</button>
-      {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>حذف</button>}</div>
+    {view === 'search' && entry && <section className="word-card" aria-label="Search result">
+      <div className="result-head"><h2 dir="ltr" lang="en">{entry.word}</h2><button type="button" onClick={() => pronounce(entry.word)}>Listen</button></div>
+      {Object.hasOwn(examples, entry.word)
+        ? <div className="word-translation"><span>Example translation</span><p lang="ar" dir="rtl">{examples[entry.word]}</p></div>
+        : <p className="word-status">No built-in translation for this word yet. You can add your own Arabic meaning below.</p>}
+      <a className="word-reference" href={dictionary(entry.word)} target="_blank" rel="noreferrer">Reference: Cambridge Dictionary</a>
+      <label>Arabic meaning<textarea dir="auto" rows={2} maxLength={500} value={entry.meaning} placeholder="Enter the meaning you want to save" onChange={event => setEntry({...entry, meaning: event.target.value})} /></label>
+      {loadFailed && <button type="button" onClick={() => void load()}>Retry loading your words</button>}
+      <div className="word-actions"><button className="word-primary" type="button" disabled={busy || store === 'checking'} onClick={() => void save()}>{saved ? 'Save changes' : 'Save to My Words'}</button>
+      {saved && <button type="button" disabled={busy} onClick={() => void save(true)}>Remove</button>}</div>
     </section>}
 
-    {view === 'saved' && <section className="word-card" aria-label="كلماتي">
-      <div className="result-head"><h2>كلماتي</h2>{words.length > 0 && <button type="button" onClick={() => {setReviewIndex(0); setRevealed(false); setView('review')}}>مراجعة</button>}</div>
-      {store === 'device' && <p>كلماتك تنحفظ على هالمتصفح فقط.</p>}
-      {loading ? <p>جاري التحميل…</p> : loadFailed ? <button type="button" onClick={() => void load()}>تعذّر التحميل، حاول مرة ثانية</button> : !words.length ? <p>ما حفظت كلمات للحين.</p> : <ul className="word-list">{words.map(item => <li key={item.word}><button type="button" onClick={() => open(item.word)}><b dir="ltr" lang="en">{item.word}</b><span>{item.meaning || 'إضافة معنى'}</span></button></li>)}</ul>}
+    {view === 'saved' && <section className="word-card" aria-label="My Words">
+      <div className="result-head"><h2>My Words</h2>{words.length > 0 && <button type="button" onClick={() => {setReviewIndex(0); setRevealed(false); setView('review')}}>Review</button>}</div>
+      {store === 'device' && <p>Your words are saved in this browser only.</p>}
+      {loading ? <p>Loading…</p> : loadFailed ? <button type="button" onClick={() => void load()}>Could not load words. Try again.</button> : !words.length ? <p>You have no saved words yet.</p> : <ul className="word-list">{words.map(item => <li key={item.word}><button type="button" onClick={() => open(item.word)}><b dir="ltr" lang="en">{item.word}</b><span dir="auto" lang={item.meaning ? 'ar' : 'en'}>{item.meaning || 'Add a meaning'}</span></button></li>)}</ul>}
     </section>}
 
-    {view === 'review' && <section className="word-card" aria-label="مراجعة الكلمات">
-      {review ? <><div className="result-head"><h2 dir="ltr" lang="en">{review.word}</h2><button type="button" onClick={() => pronounce(review.word)}>النطق</button></div>
-      {revealed && <p>{review.meaning || 'ما سجلت معنى لهالكلمة.'}</p>}
-      <button className="word-primary" type="button" onClick={() => {if (!revealed) setRevealed(true); else {setReviewIndex(reviewIndex + 1); setRevealed(false)}}}>{revealed ? 'التالي' : 'إظهار المعنى'}</button></> : <p>خلصت المراجعة.</p>}
+    {view === 'review' && <section className="word-card" aria-label="Review words">
+      {review ? <><div className="result-head"><h2 dir="ltr" lang="en">{review.word}</h2><button type="button" onClick={() => pronounce(review.word)}>Listen</button></div>
+      {revealed && <p dir="auto" lang={review.meaning ? 'ar' : 'en'}>{review.meaning || 'No meaning saved for this word.'}</p>}
+      <button className="word-primary" type="button" onClick={() => {if (!revealed) setRevealed(true); else {setReviewIndex(reviewIndex + 1); setRevealed(false)}}}>{revealed ? 'Next word' : 'Show meaning'}</button></> : <p>Review complete.</p>}
     </section>}
 
     {status && <p className="word-status" role="status">{status}</p>}
-    <footer><button type="button" onClick={() => {setView(view === 'search' ? 'saved' : 'search'); setStatus('')}}>{view === 'search' ? 'كلماتي' : 'رجوع للبحث'}</button></footer>
+    <footer><button type="button" onClick={() => {setView(view === 'search' ? 'saved' : 'search'); setStatus('')}}>{view === 'search' ? 'My Words' : 'Back to search'}</button></footer>
   </main>
 }

@@ -1,3 +1,10 @@
 import './globals.css'
-export const metadata={title:'مُفردة | قاموسي الشخصي',description:'ابحث في قاموس كامبريدج الإنجليزي العربي واحتفظ بكلماتك للمراجعة.'}
-export default function Layout({children}:{children:React.ReactNode}){return <html lang="ar" dir="rtl"><body>{children}</body></html>}
+
+export const metadata = {
+  title: 'Word | Personal Vocabulary',
+  description: 'Look up English words, save Arabic meanings, and review your vocabulary.',
+}
+
+export default function Layout({children}: {children: React.ReactNode}) {
+  return <html lang="en" dir="ltr"><body>{children}</body></html>
+}
