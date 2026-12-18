@@ -5,6 +5,7 @@ import {lookupExamples} from '../lib/tatoeba'
 import {spellingSuggestions} from '../lib/spelling'
 import {wordTypes} from '../lib/word-types'
 import {wordDefinitions} from '../lib/word-definitions'
+import {downloadWordExport} from '../lib/word-export'
 
 type Entry = {word: string; meaning: string}
 type View = 'search' | 'saved' | 'review'
@@ -192,6 +193,21 @@ export default function Home() {
     }
   }
 
+  function exportWords() {
+    if (loading || loadFailed || busy || store === 'checking') return
+    try {
+      const list = store === 'device' ? readDeviceWords() : words
+      if (!list.length) {
+        setStatus('There are no saved words to export.')
+        return
+      }
+      downloadWordExport(list)
+      setStatus('Export file ready.')
+    } catch {
+      setStatus('Could not export your words. Please try again.')
+    }
+  }
+
   function pronounce(word: string) {
     if (!('speechSynthesis' in window)) {
       setStatus('Pronunciation is not available in this browser.')
@@ -267,6 +283,9 @@ export default function Home() {
     {view === 'saved' && <section className="word-card" aria-label="My Words">
       <div className="result-head"><h2>My Words</h2>{words.length > 0 && <button type="button" onClick={() => {setReviewIndex(0); setRevealed(false); setView('review')}}>Review</button>}</div>
       {store === 'device' && <p>Your words are saved in this browser only.</p>}
+      {!loading && !loadFailed && words.length > 0 && <div className="word-actions">
+        <button className="word-primary" type="button" onClick={exportWords} disabled={busy}>Export words</button>
+      </div>}
       {loading ? <p>Loading…</p> : loadFailed ? <button type="button" onClick={() => void load()}>Could not load words. Try again.</button> : !words.length ? <p>You have no saved words yet.</p> : <ul className="word-list">{words.map(item => <li key={item.word}><button type="button" onClick={() => open(item.word)}><b dir="ltr" lang="en">{item.word}</b><span dir="auto" lang={item.meaning ? 'ar' : 'en'}>{item.meaning || 'Add a meaning'}</span></button></li>)}</ul>}
     </section>}
 
